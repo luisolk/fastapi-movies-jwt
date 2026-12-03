@@ -1,0 +1,20 @@
+# Entornos virtuales
+venv/
+vnv/
+.venv/
+env/
+ENV/
+
+# Caché y compilados de Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Base de datos SQLite local (se autogenera al iniciar la API)
+*.sqlite
+*.sqlite-journal
+
+# Variables de entorno y archivos del sistema
+.env
+.DS_Store
+Thumbs.db

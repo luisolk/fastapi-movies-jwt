@@ -1,0 +1,17 @@
+{
+  "id": 1,
+  "title": "El Padrino",
+  "overview": "El Padrino es una película de 1972 dirigida por Francis Ford Coppola ...",
+  "year": 1972,
+  "rating": 9.2,
+  "category": "Crimen"
+}
+
+{
+  "id": 2,
+  "title": "Titanes del Pacífico",
+  "overview": "Titanes del Pacífico es una película de 2013 dirigida por Guillermo del Toro ...",
+  "year": 2013,
+  "rating": 10,
+  "category": "Acción"
+}

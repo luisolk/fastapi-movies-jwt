@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CineJWT — Cliente Web FastAPI</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-icon">🎬</span>
+        <div>
+          <h1>CineJWT — Catálogo de Películas</h1>
+          <p class="subtitle">Frontend consumidor de FastAPI con Autenticación JWT y CRUD completo</p>
+        </div>
+      </div>
+
+      <div class="api-config">
+        <label for="apiUrlInput">URL de la API:</label>
+        <div class="api-input-group">
+          <input
+            type="url"
+            id="apiUrlInput"
+            placeholder="https://tu-api.up.railway.app"
+            autocomplete="off"
+          />
+          <button type="button" id="saveApiUrlBtn" class="btn btn-secondary btn-sm">Conectar</button>
+          <a id="docsLink" href="#" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Abrir /docs ↗</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-layout">
+    <!-- Notificación global -->
+    <div id="toastBanner" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- Columna Izquierda: Autenticación JWT + Formulario Crear/Editar -->
+    <aside class="sidebar-col">
+      <!-- Tarjeta de Login JWT -->
+      <section class="card" id="authCard">
+        <div class="card-header">
+          <h2>🔐 Autenticación JWT</h2>
+          <span id="authBadge" class="badge badge-neutral">Sin sesión</span>
+        </div>
+
+        <form id="loginForm" class="stack-form">
+          <div class="field">
+            <label for="emailInput">Correo electrónico</label>
+            <input
+              type="email"
+              id="emailInput"
+              required
+              placeholder="papasconqueso@gmail.com"
+              value="papasconqueso@gmail.com"
+            />
+          </div>
+          <div class="field">
+            <label for="passwordInput">Contraseña</label>
+            <input
+              type="password"
+              id="passwordInput"
+              required
+              placeholder="123"
+              value="123"
+            />
+          </div>
+          <div class="btn-row">
+            <button type="submit" id="loginBtn" class="btn btn-primary">Iniciar sesión (POST /login)</button>
+            <button type="button" id="fillDemoBtn" class="btn btn-ghost btn-sm">Demo</button>
+          </div>
+        </form>
+
+        <div id="sessionPanel" class="session-panel hidden">
+          <div class="token-row">
+            <span class="token-label">Token Bearer activo:</span>
+            <code id="tokenPreview" class="token-code"></code>
+          </div>
+          <div class="btn-row">
+            <button type="button" id="copyTokenBtn" class="btn btn-secondary btn-sm">Copiar JWT</button>
+            <button type="button" id="logoutBtn" class="btn btn-danger btn-sm">Cerrar sesión</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tarjeta de Crear / Actualizar Película -->
+      <section class="card" id="formCard">
+        <div class="card-header">
+          <h2 id="movieFormTitle">➕ Nueva Película (POST)</h2>
+          <span id="formModeBadge" class="badge badge-info">CREAR</span>
+        </div>
+
+        <form id="movieForm" class="stack-form">
+          <input type="hidden" id="editMovieId" value="" />
+
+          <div class="field">
+            <label for="titleInput">Título <span class="hint">(5–60 caracteres)</span></label>
+            <input
+              type="text"
+              id="titleInput"
+              required
+              minlength="5"
+              maxlength="60"
+              placeholder="Ej. Interestelar"
+            />
+          </div>
+
+          <div class="field">
+            <label for="overviewInput">
+              Sinopsis <span class="hint">(<span id="overviewCount">0</span>/150, mín. 15)</span>
+            </label>
+            <textarea
+              id="overviewInput"
+              rows="3"
+              required
+              minlength="15"
+              maxlength="150"
+              placeholder="Descripción breve de la trama de la película (mínimo 15 caracteres)..."
+            ></textarea>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="yearInput">Año <span class="hint">(≤ 2026)</span></label>
+              <input
+                type="number"
+                id="yearInput"
+                required
+                min="1888"
+                max="2026"
+                value="2024"
+              />
+            </div>
+
+            <div class="field">
+              <label for="ratingInput">Calificación <span class="hint">(1–10)</span></label>
+              <input
+                type="number"
+                id="ratingInput"
+                required
+                min="1"
+                max="10"
+                step="0.1"
+                value="9.0"
+              />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="categoryInput">Categoría <span class="hint">(3–25 caracteres)</span></label>
+            <input
+              type="text"
+              id="categoryInput"
+              required
+              minlength="3"
+              maxlength="25"
+              placeholder="Ej. Ciencia Ficción"
+            />
+          </div>
+
+          <div class="btn-row">
+            <button type="submit" id="submitMovieBtn" class="btn btn-success">
+              Guardar película
+            </button>
+            <button type="button" id="cancelEditBtn" class="btn btn-ghost hidden">
+              Cancelar edición
+            </button>
+          </div>
+        </form>
+      </section>
+    </aside>
+
+    <!-- Columna Derecha: Consultas, Catálogo CRUD y Consola HTTP -->
+    <section class="content-col">
+      <!-- Barra de búsqueda y filtros -->
+      <section class="card filters-card">
+        <div class="filters-grid">
+          <div class="filter-box">
+            <label for="searchIdInput">Buscar por ID (<code>GET /movies/{id}</code>)</label>
+            <div class="inline-group">
+              <input type="number" id="searchIdInput" min="1" max="100" placeholder="ID (1-100)" />
+              <button type="button" id="searchByIdBtn" class="btn btn-secondary btn-sm">Buscar ID</button>
+            </div>
+          </div>
+
+          <div class="filter-box">
+            <label for="filterCategoryInput">Filtrar categoría (<code>GET /movies/?category=</code>)</label>
+            <div class="inline-group">
+              <input type="text" id="filterCategoryInput" minlength="3" maxlength="25" placeholder="Ej. Crimen" />
+              <button type="button" id="filterCategoryBtn" class="btn btn-secondary btn-sm">Filtrar</button>
+            </div>
+          </div>
+
+          <div class="filter-actions">
+            <button type="button" id="loadAllBtn" class="btn btn-primary btn-sm">
+              🔄 Listar todas (GET /movies)
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Lista de Películas -->
+      <section class="card">
+        <div class="card-header">
+          <h2>🎞️ Películas Registradas</h2>
+          <span id="moviesCountBadge" class="badge badge-neutral">0 registros</span>
+        </div>
+
+        <div id="moviesContainer" class="movies-grid">
+          <div class="empty-state">
+            Inicia sesión con tu cuenta JWT para consultar y administrar las películas de la API.
+          </div>
+        </div>
+      </section>
+
+      <!-- Bitácora de peticiones HTTP en tiempo real -->
+      <section class="card log-card">
+        <div class="card-header">
+          <h2>📡 Bitácora de Peticiones HTTP a la API</h2>
+          <button type="button" id="clearLogBtn" class="btn btn-ghost btn-sm">Limpiar</button>
+        </div>
+        <div id="httpLog" class="http-log">
+          <div class="log-empty">Las peticiones enviadas a FastAPI aparecerán aquí en tiempo real...</div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

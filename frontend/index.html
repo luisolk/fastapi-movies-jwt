@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CineJWT — Cliente Web FastAPI</title>
+  <title>CineJWT — Cliente Web FastAPI + PostgreSQL Cloud</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -13,7 +13,7 @@
         <span class="brand-icon">🎬</span>
         <div>
           <h1>CineJWT — Catálogo de Películas</h1>
-          <p class="subtitle">Frontend consumidor de FastAPI con Autenticación JWT y CRUD completo</p>
+          <p class="subtitle">FastAPI + Autenticación JWT + PostgreSQL en Railway Cloud</p>
         </div>
       </div>
 
@@ -23,11 +23,12 @@
           <input
             type="url"
             id="apiUrlInput"
-            placeholder="https://tu-api.up.railway.app"
+            placeholder="https://fastapi-movies-api-production.up.railway.app"
             autocomplete="off"
           />
           <button type="button" id="saveApiUrlBtn" class="btn btn-secondary btn-sm">Conectar</button>
           <a id="docsLink" href="#" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Abrir /docs ↗</a>
+          <a id="dbJsonLink" href="#" target="_blank" rel="noopener" class="btn btn-outline btn-sm">JSON /db-status ↗</a>
         </div>
       </div>
     </div>
@@ -96,51 +97,51 @@
           <input type="hidden" id="editMovieId" value="" />
 
           <div class="field">
-            <label for="titleInput">Título <span class="hint">(5–60 caracteres)</span></label>
+            <label for="titleInput">Título</label>
             <input
               type="text"
               id="titleInput"
               required
-              minlength="5"
-              maxlength="60"
-              placeholder="Ej. Interestelar"
+              minlength="1"
+              maxlength="120"
+              placeholder="Ej. Dune, Matrix, Interestelar..."
             />
           </div>
 
           <div class="field">
             <label for="overviewInput">
-              Sinopsis <span class="hint">(<span id="overviewCount">0</span>/150, mín. 15)</span>
+              Sinopsis <span class="hint">(<span id="overviewCount">0</span>/500)</span>
             </label>
             <textarea
               id="overviewInput"
               rows="3"
               required
-              minlength="15"
-              maxlength="150"
-              placeholder="Descripción breve de la trama de la película (mínimo 15 caracteres)..."
+              minlength="3"
+              maxlength="500"
+              placeholder="Descripción breve de la película..."
             ></textarea>
           </div>
 
           <div class="grid-2">
             <div class="field">
-              <label for="yearInput">Año <span class="hint">(≤ 2026)</span></label>
+              <label for="yearInput">Año</label>
               <input
                 type="number"
                 id="yearInput"
                 required
                 min="1888"
-                max="2026"
+                max="2035"
                 value="2024"
               />
             </div>
 
             <div class="field">
-              <label for="ratingInput">Calificación <span class="hint">(1–10)</span></label>
+              <label for="ratingInput">Calificación <span class="hint">(0–10)</span></label>
               <input
                 type="number"
                 id="ratingInput"
                 required
-                min="1"
+                min="0"
                 max="10"
                 step="0.1"
                 value="9.0"
@@ -149,14 +150,14 @@
           </div>
 
           <div class="field">
-            <label for="categoryInput">Categoría <span class="hint">(3–25 caracteres)</span></label>
+            <label for="categoryInput">Categoría</label>
             <input
               type="text"
               id="categoryInput"
               required
-              minlength="3"
-              maxlength="25"
-              placeholder="Ej. Ciencia Ficción"
+              minlength="2"
+              maxlength="50"
+              placeholder="Ej. Ciencia Ficción, Acción, Crimen..."
             />
           </div>
 
@@ -172,7 +173,7 @@
       </section>
     </aside>
 
-    <!-- Columna Derecha: Consultas, Catálogo CRUD y Consola HTTP -->
+    <!-- Columna Derecha: Consultas, Catálogo CRUD, Visor PostgreSQL Cloud y Consola HTTP -->
     <section class="content-col">
       <!-- Barra de búsqueda y filtros -->
       <section class="card filters-card">
@@ -180,7 +181,7 @@
           <div class="filter-box">
             <label for="searchIdInput">Buscar por ID (<code>GET /movies/{id}</code>)</label>
             <div class="inline-group">
-              <input type="number" id="searchIdInput" min="1" max="100" placeholder="ID (1-100)" />
+              <input type="number" id="searchIdInput" min="1" placeholder="Ej. 1" />
               <button type="button" id="searchByIdBtn" class="btn btn-secondary btn-sm">Buscar ID</button>
             </div>
           </div>
@@ -188,7 +189,7 @@
           <div class="filter-box">
             <label for="filterCategoryInput">Filtrar categoría (<code>GET /movies/?category=</code>)</label>
             <div class="inline-group">
-              <input type="text" id="filterCategoryInput" minlength="3" maxlength="25" placeholder="Ej. Crimen" />
+              <input type="text" id="filterCategoryInput" minlength="1" maxlength="50" placeholder="Ej. Crimen" />
               <button type="button" id="filterCategoryBtn" class="btn btn-secondary btn-sm">Filtrar</button>
             </div>
           </div>
@@ -204,14 +205,50 @@
       <!-- Lista de Películas -->
       <section class="card">
         <div class="card-header">
-          <h2>🎞️ Películas Registradas</h2>
+          <h2>🎞️ Películas Registradas (CRUD con JWT)</h2>
           <span id="moviesCountBadge" class="badge badge-neutral">0 registros</span>
         </div>
 
         <div id="moviesContainer" class="movies-grid">
           <div class="empty-state">
-            Inicia sesión con tu cuenta JWT para consultar y administrar las películas de la API.
+            Inicia sesión con tu cuenta JWT para consultar, crear, editar y eliminar películas.
           </div>
+        </div>
+      </section>
+
+      <!-- Visor en Vivo de la Base de Datos en la Nube -->
+      <section class="card db-card">
+        <div class="card-header">
+          <div>
+            <h2>🗄️ Inspector de Base de Datos en la Nube (Tabla <code>movies</code>)</h2>
+            <p id="dbMetaSubtitle" class="hint" style="margin-top: 2px;">Consultando estado del motor de base de datos...</p>
+          </div>
+          <div class="btn-row">
+            <span id="dbEngineBadge" class="badge badge-neutral">Verificando...</span>
+            <button type="button" id="refreshDbBtn" class="btn btn-secondary btn-sm">🔄 Refrescar BD</button>
+          </div>
+        </div>
+
+        <div id="dbMetaGrid" class="db-meta-grid"></div>
+
+        <div class="db-table-wrap">
+          <table class="db-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Título</th>
+                <th>Categoría</th>
+                <th>Año</th>
+                <th>Rating</th>
+                <th>Sinopsis</th>
+              </tr>
+            </thead>
+            <tbody id="dbTableBody">
+              <tr>
+                <td colspan="6" class="db-empty-cell">Cargando registros desde la base de datos...</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </section>
 

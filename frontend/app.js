@@ -1,6 +1,5 @@
 const STORAGE_API_KEY = 'fastapi_movies_api_url';
 const STORAGE_TOKEN_KEY = 'fastapi_movies_jwt_token';
-
 const DEFAULT_CLOUD_API_URL = 'https://fastapi-movies-api-production.up.railway.app';
 
 function detectDefaultApiUrl() {
@@ -19,6 +18,7 @@ let jwtToken = localStorage.getItem(STORAGE_TOKEN_KEY) || '';
 const apiUrlInput = document.getElementById('apiUrlInput');
 const saveApiUrlBtn = document.getElementById('saveApiUrlBtn');
 const docsLink = document.getElementById('docsLink');
+const dbJsonLink = document.getElementById('dbJsonLink');
 const toastBanner = document.getElementById('toastBanner');
 
 const loginForm = document.getElementById('loginForm');
@@ -52,12 +52,20 @@ const loadAllBtn = document.getElementById('loadAllBtn');
 
 const moviesContainer = document.getElementById('moviesContainer');
 const moviesCountBadge = document.getElementById('moviesCountBadge');
+
+const dbEngineBadge = document.getElementById('dbEngineBadge');
+const dbMetaSubtitle = document.getElementById('dbMetaSubtitle');
+const dbMetaGrid = document.getElementById('dbMetaGrid');
+const dbTableBody = document.getElementById('dbTableBody');
+const refreshDbBtn = document.getElementById('refreshDbBtn');
+
 const httpLog = document.getElementById('httpLog');
 const clearLogBtn = document.getElementById('clearLogBtn');
 
 function updateApiLinks() {
   apiUrlInput.value = apiBaseUrl;
   docsLink.href = `${apiBaseUrl}/docs`;
+  dbJsonLink.href = `${apiBaseUrl}/db-status`;
 }
 
 function showToast(message, type = 'info') {
@@ -66,7 +74,15 @@ function showToast(message, type = 'info') {
   clearTimeout(showToast._timer);
   showToast._timer = setTimeout(() => {
     toastBanner.classList.add('hidden');
-  }, 5000);
+  }, 5500);
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
 function logHttp(method, endpoint, status, payload) {
@@ -77,9 +93,12 @@ function logHttp(method, endpoint, status, payload) {
   entry.className = 'log-entry';
   const ok = status >= 200 && status < 300;
   const timeStr = new Date().toLocaleTimeString();
-  const summary = typeof payload === 'string'
-    ? (payload.length > 90 ? `${payload.slice(0, 90)}...` : payload)
-    : JSON.stringify(payload).slice(0, 140);
+  const summary =
+    typeof payload === 'string'
+      ? payload.length > 90
+        ? `${payload.slice(0, 90)}...`
+        : payload
+      : JSON.stringify(payload).slice(0, 145);
 
   entry.innerHTML = `
     <span class="hint">[${timeStr}]</span>
@@ -91,12 +110,19 @@ function logHttp(method, endpoint, status, payload) {
   httpLog.prepend(entry);
 }
 
-function escapeHtml(str) {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+function formatApiError(data, status) {
+  if (!data) return `Error HTTP ${status}`;
+  if (typeof data.detail === 'string') return data.detail;
+  if (Array.isArray(data.detail)) {
+    return data.detail
+      .map((item) => {
+        const field = Array.isArray(item.loc) ? item.loc[item.loc.length - 1] : 'campo';
+        return `${field}: ${item.msg}`;
+      })
+      .join(' | ');
+  }
+  if (typeof data.message === 'string') return data.message;
+  return `Error HTTP ${status}`;
 }
 
 async function apiRequest(endpoint, options = {}) {
@@ -126,10 +152,7 @@ async function apiRequest(endpoint, options = {}) {
   logHttp(method, endpoint, response.status, data);
 
   if (!response.ok) {
-    const errMsg =
-      (data && (data.detail || data.message)) ||
-      `Error HTTP ${response.status}`;
-    throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
+    throw new Error(formatApiError(data, response.status));
   }
   return data;
 }
@@ -199,12 +222,66 @@ function renderMovies(movies) {
   });
 }
 
+async function refreshDatabaseInspector() {
+  try {
+    const info = await apiRequest('/db-status');
+    dbEngineBadge.textContent = info.engine || 'Conectado';
+    dbEngineBadge.className = 'badge badge-success';
+    dbMetaSubtitle.textContent = info.server_version || '';
+
+    dbMetaGrid.innerHTML = `
+      <div class="db-stat">
+        <div class="db-stat-label">Motor</div>
+        <div class="db-stat-val">${escapeHtml(info.engine)}</div>
+      </div>
+      <div class="db-stat">
+        <div class="db-stat-label">Host Cloud</div>
+        <div class="db-stat-val">${escapeHtml(info.host)}</div>
+      </div>
+      <div class="db-stat">
+        <div class="db-stat-label">Base / Tabla</div>
+        <div class="db-stat-val">${escapeHtml(info.database)} → ${escapeHtml(info.table)}</div>
+      </div>
+      <div class="db-stat">
+        <div class="db-stat-label">Filas Totales</div>
+        <div class="db-stat-val">${escapeHtml(info.total_rows)} registros</div>
+      </div>
+    `;
+
+    const rows = Array.isArray(info.rows) ? info.rows : [];
+    if (rows.length === 0) {
+      dbTableBody.innerHTML = `<tr><td colspan="6" class="db-empty-cell">La tabla movies está vacía.</td></tr>`;
+      return;
+    }
+
+    dbTableBody.innerHTML = rows
+      .map(
+        (r) => `
+        <tr>
+          <td><strong>#${escapeHtml(r.id)}</strong></td>
+          <td>${escapeHtml(r.title)}</td>
+          <td>${escapeHtml(r.category)}</td>
+          <td>${escapeHtml(r.year)}</td>
+          <td>★ ${Number(r.rating).toFixed(1)}</td>
+          <td>${escapeHtml(r.overview)}</td>
+        </tr>
+      `
+      )
+      .join('');
+  } catch (err) {
+    dbEngineBadge.textContent = 'Error BD';
+    dbEngineBadge.className = 'badge badge-warning';
+    dbMetaSubtitle.textContent = `No se pudo consultar /db-status: ${err.message}`;
+  }
+}
+
 async function loadAllMovies() {
   try {
     const movies = await apiRequest('/movies');
     renderMovies(movies);
+    await refreshDatabaseInspector();
   } catch (err) {
-    showToast(`No se pudieron cargar las películas: ${err.message}`, 'error');
+    showToast(`Inicia sesión JWT primero para consultar /movies: ${err.message}`, 'error');
   }
 }
 
@@ -239,9 +316,13 @@ function resetMovieForm() {
 }
 
 async function handleDeleteMovie(id) {
+  if (!jwtToken) {
+    showToast('Debes iniciar sesión con JWT antes de eliminar una película.', 'error');
+    return;
+  }
   try {
     const res = await apiRequest(`/movies/${id}`, { method: 'DELETE' });
-    showToast(res.message || `Película #${id} eliminada correctamente`, 'success');
+    showToast(res.message || `Película #${id} eliminada de PostgreSQL`, 'success');
     if (String(editMovieIdInput.value) === String(id)) {
       resetMovieForm();
     }
@@ -252,14 +333,15 @@ async function handleDeleteMovie(id) {
 }
 
 // Eventos
-saveApiUrlBtn.addEventListener('click', () => {
+saveApiUrlBtn.addEventListener('click', async () => {
   const val = apiUrlInput.value.trim().replace(/\/+$/, '');
   if (!val) return;
   apiBaseUrl = val;
   localStorage.setItem(STORAGE_API_KEY, apiBaseUrl);
   updateApiLinks();
   showToast(`Conectado al endpoint base: ${apiBaseUrl}`, 'info');
-  if (jwtToken) loadAllMovies();
+  await refreshDatabaseInspector();
+  if (jwtToken) await loadAllMovies();
 });
 
 fillDemoBtn.addEventListener('click', () => {
@@ -280,7 +362,7 @@ loginForm.addEventListener('submit', async (e) => {
     jwtToken = typeof result === 'string' ? result : result.token;
     localStorage.setItem(STORAGE_TOKEN_KEY, jwtToken);
     updateAuthUI();
-    showToast('Sesión iniciada con éxito. Token JWT almacenado.', 'success');
+    showToast('Sesión iniciada con éxito. Token JWT activo.', 'success');
     await loadAllMovies();
   } catch (err) {
     showToast(`Error de autenticación: ${err.message}`, 'error');
@@ -293,12 +375,15 @@ copyTokenBtn.addEventListener('click', async () => {
   showToast('Token JWT copiado al portapapeles.', 'info');
 });
 
-logoutBtn.addEventListener('click', () => {
+logoutBtn.addEventListener('click', async () => {
   jwtToken = '';
   localStorage.removeItem(STORAGE_TOKEN_KEY);
+  try {
+    await apiRequest('/logout', { method: 'POST' });
+  } catch (_) {}
   updateAuthUI();
   moviesCountBadge.textContent = '0 registros';
-  moviesContainer.innerHTML = `<div class="empty-state">Sesión cerrada. Inicia sesión nuevamente con JWT para consultar la API.</div>`;
+  moviesContainer.innerHTML = `<div class="empty-state">Sesión cerrada. Inicia sesión nuevamente con JWT para administrar películas.</div>`;
   showToast('Sesión JWT cerrada.', 'info');
 });
 
@@ -310,6 +395,11 @@ cancelEditBtn.addEventListener('click', resetMovieForm);
 
 movieForm.addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (!jwtToken) {
+    showToast('Primero haz clic en "Iniciar sesión (POST /login)" para obtener tu token JWT.', 'error');
+    return;
+  }
+
   const payload = {
     title: titleInput.value.trim(),
     overview: overviewInput.value.trim(),
@@ -325,27 +415,29 @@ movieForm.addEventListener('submit', async (e) => {
         method: 'PUT',
         body: JSON.stringify({ id: Number(editingId), ...payload }),
       });
-      showToast(res.message || `Película #${editingId} actualizada`, 'success');
+      showToast(res.message || `Película #${editingId} actualizada en PostgreSQL`, 'success');
     } else {
       const res = await apiRequest('/movies', {
         method: 'POST',
         body: JSON.stringify(payload),
       });
-      showToast(res.message || 'Película creada exitosamente', 'success');
+      const newId = res.movie && res.movie.id ? ` (ID #${res.movie.id})` : '';
+      showToast(`${res.message || 'Película guardada en PostgreSQL'}${newId}`, 'success');
     }
     resetMovieForm();
     await loadAllMovies();
   } catch (err) {
-    showToast(`Error al guardar película: ${err.message}`, 'error');
+    showToast(`No se pudo guardar la película: ${err.message}`, 'error');
   }
 });
 
 loadAllBtn.addEventListener('click', loadAllMovies);
+refreshDbBtn.addEventListener('click', refreshDatabaseInspector);
 
 searchByIdBtn.addEventListener('click', async () => {
   const id = Number(searchIdInput.value);
-  if (!id) {
-    showToast('Ingresa un ID válido entre 1 y 100.', 'error');
+  if (!id || id < 1) {
+    showToast('Ingresa un ID válido (1 o mayor).', 'error');
     return;
   }
   try {
@@ -360,14 +452,14 @@ searchByIdBtn.addEventListener('click', async () => {
 
 filterCategoryBtn.addEventListener('click', async () => {
   const category = filterCategoryInput.value.trim();
-  if (category.length < 3) {
-    showToast('Ingresa una categoría de al menos 3 caracteres.', 'error');
+  if (!category) {
+    showToast('Ingresa una categoría para filtrar.', 'error');
     return;
   }
   try {
     const movies = await apiRequest(`/movies/?category=${encodeURIComponent(category)}`);
     renderMovies(movies);
-    showToast(`Filtro aplicado para categoría "${category}".`, 'info');
+    showToast(`Filtro aplicado para "${category}".`, 'info');
   } catch (err) {
     showToast(`Error al filtrar por categoría: ${err.message}`, 'error');
   }
@@ -380,6 +472,7 @@ clearLogBtn.addEventListener('click', () => {
 // Inicialización
 updateApiLinks();
 updateAuthUI();
+refreshDatabaseInspector();
 if (jwtToken) {
   loadAllMovies();
 }

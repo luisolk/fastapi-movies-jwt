@@ -3,3 +3,4 @@ uvicorn==0.54.0
 SQLAlchemy==2.1.9
 pydantic==2.14.4
 PyJWT==2.15.1
+psycopg2-binary>=2.9.9
